@@ -1,6 +1,7 @@
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+import matplotlib.pyplot as plt
 
 import spacy
 from spacy.lang.pl.stop_words import STOP_WORDS
@@ -21,6 +22,18 @@ def spacy_tokenizer(sentence):
 
     # return preprocessed list of tokens
     return mytokens
+
+def similarity_graph(similarity, title):
+    x = np.array([i for i in range(len(similarity))])
+    y = similarity
+    plt.scatter(x, y)
+
+    y = np.array([similarity.max()])
+    x = np.array([similarity.argmax()])
+    plt.scatter(x, y, c='red')
+    plt.title(title)
+    plt.show()
+    pass
 
 
 # LOAD SPACY AND DATA FOR TOKENIZATION
@@ -46,7 +59,8 @@ tfidf_vec = TfidfVectorizer()
 tfidf_matrix = tfidf_vec.fit_transform(docs_token)
 
 #USER QUERY
-user_queries = ["Kosmetyki do włosów"]
+in_prompt = input('Wyszukaj: ')
+user_queries = [in_prompt]
 
 # SEARCH FOR EACH ELEMENT IN QUERY
 for user_query in user_queries:
@@ -55,19 +69,30 @@ for user_query in user_queries:
     query_vec = tfidf_vec.transform([user_query_token])
 
     cosine_similaries = cosine_similarity(query_vec, tfidf_matrix)
-    top_id = cosine_similaries.argmax()
-    #print(cosine_similaries.argmax())
-    #print(docs[top_id])
 
-    top_5_idx = np.argsort(cosine_similaries[0])[-5:]
-    top_5_val = [cosine_similaries[0][i] for i in top_5_idx]
+    if cosine_similaries.max() == 0.0:
+        print("Niestety nic nie znaleźliśmy :c")
+    else:
+        top_id = cosine_similaries.argmax()
 
-    # COSSIM VALUEUS
-    #for x in top_5_val:
-    #    print(x)
+        #print(cosine_similaries.argmax())
+        #print(docs[top_id])
 
-    # OUTPUT
-    for x in top_5_idx[::-1]:
-        print(df['Opis'][x])
-        print(df['Link'][x])
+        # DRAW GRAPH
+        similarity_graph(cosine_similaries[0], user_query)
+
+        top_5_idx = np.argsort(cosine_similaries[0])[-5:]
+        top_5_val = [cosine_similaries[0][i] for i in top_5_idx]
+
+
+
+        # COSSIM VALUEUS
+        #for x in top_5_val:
+        #    print(x)
+
+        # OUTPUT
+        for x in top_5_idx[::-1]:
+            if cosine_similaries[0][x] != 0.0:
+                print(df['Opis'][x])
+                print(df['Link'][x])
 
