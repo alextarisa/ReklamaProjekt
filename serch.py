@@ -1,34 +1,18 @@
 import numpy as np
-from sklearn.feature_extraction.text import CountVectorizer,TfidfVectorizer
-from sklearn.base import TransformerMixin
+from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 import spacy
 from spacy.lang.pl.stop_words import STOP_WORDS
 import pl_core_news_lg
 import string
+import pandas as pd
 
-IN = 'data.tsv'
-punctuations = string.punctuation
-
-# Create our list of stopwords
-nlp = spacy.load("pl_core_news_lg")
-stop_words = spacy.lang.pl.stop_words.STOP_WORDS
-
-
-# Load English tokenizer, tagger, parser, NER and word vectors
-parser = pl_core_news_lg.load()
-
-
-def get_data(IN):
-    with open(IN, encoding="utf-8") as file:
-        data_in = [line.strip() for line in file.readlines()]
-
-    return data_in
 
 def spacy_tokenizer(sentence):
     # Creating our token object, which is used to create documents with linguistic annotations.
     mytokens = parser(sentence)
+
     # Lemmatizing each token and converting each token into lowercase
     mytokens = [ word.lemma_.lower().strip() if word.lemma_ != "-PRON-" else word.lower_ for word in mytokens ]
 
@@ -39,37 +23,51 @@ def spacy_tokenizer(sentence):
     return mytokens
 
 
-docs = get_data(IN)
+# LOAD SPACY AND DATA FOR TOKENIZATION
+punctuations = string.punctuation
+
+# Create our list of stopwords
+nlp = spacy.load("pl_core_news_lg")
+stop_words = spacy.lang.pl.stop_words.STOP_WORDS
+
+# Load Polish tokenizer, tagger, parser, NER and word vectors
+parser = pl_core_news_lg.load()
+
+
+# DATA PREPRATION
+
+df = pd.read_csv('ReklamaClean.csv',  sep='\t')
+docs = df['Opis_czysty']
+docs = [spacy_tokenizer(x) for x in docs]
+docs_token = [" ".join(x) for x in docs]
+
+# TFIDF VECTORS FOR DOCS
 tfidf_vec = TfidfVectorizer()
+tfidf_matrix = tfidf_vec.fit_transform(docs_token)
 
-tfidf_matrix = tfidf_vec.fit_transform(docs)
+#USER QUERY
+user_queries = ["Kosmetyki do włosów"]
 
-user_queries = ["Szampon"]
+# SEARCH FOR EACH ELEMENT IN QUERY
 for user_query in user_queries:
 
-    query_vec = tfidf_vec.transform([user_query])
+    user_query_token = " ".join(spacy_tokenizer(user_query))
+    query_vec = tfidf_vec.transform([user_query_token])
 
     cosine_similaries = cosine_similarity(query_vec, tfidf_matrix)
-    # print(cosine_similaries)
     top_id = cosine_similaries.argmax()
-    print(cosine_similaries.argmax())
-    print(docs[top_id])
-    top_5_idx =  np.argsort(cosine_similaries[0])[-5:]
+    #print(cosine_similaries.argmax())
+    #print(docs[top_id])
+
+    top_5_idx = np.argsort(cosine_similaries[0])[-5:]
     top_5_val = [cosine_similaries[0][i] for i in top_5_idx]
-    for x in top_5_val:
-        print(x)
+
+    # COSSIM VALUEUS
+    #for x in top_5_val:
+    #    print(x)
+
+    # OUTPUT
     for x in top_5_idx[::-1]:
-        print(x)
-        print(docs[x])
+        print(df['Opis'][x])
+        print(df['Link'][x])
 
-
-    #cos_list = cosine_similaries.tolist()[0]
-    ## print(cos_list)
-
-    #top = [cos_list.index(value) for value in sorted(cos_list, key=lambda  x:float(x), reverse = True)]
-
-    #most_sim_doc_ids = top[:10]
-    #for id in most_sim_doc_ids:
-    #    most_sim_doc = docs[id]
-    #    print(most_sim_doc)
-#
